@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ND Calc Pro</title>
+  <style>
+    :root {
+      --bg: #121212;
+      --card-bg: #1e1e1e;
+      --input-bg: #2a2a2a;
+      --border: #333333;
+      --accent: #ffa726;
+      --text: #e0e0e0;
+      --text-muted: #9e9e9e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      background-color: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+      padding: 12px; margin: 0; display: flex; justify-content: center;
+    }
+    .container {
+      width: 100%; max-width: 440px; background-color: var(--card-bg);
+      border-radius: 16px; padding: 16px; border: 1px solid var(--border);
+    }
+    h1 { font-size: 1.1rem; color: var(--accent); margin: 0 0 14px 0; text-align: center; }
+    .section { margin-bottom: 16px; }
+    .section-title {
+      font-size: 0.75rem; font-weight: bold; color: var(--accent);
+      margin-bottom: 8px; border-bottom: 1px solid var(--border); padding-bottom: 4px;
+    }
+    .field-label { font-size: 0.75rem; color: var(--text-muted); margin-bottom: 4px; }
+    .stepper-box {
+      display: flex; align-items: center; justify-content: space-between;
+      background: var(--input-bg); border: 1px solid var(--border);
+      border-radius: 8px; padding: 2px 4px; gap: 4px; margin-bottom: 8px;
+    }
+    .step-btn {
+      width: 40px; height: 36px; background: #3a3a3a; color: #fff;
+      border: none; border-radius: 6px; font-size: 1.1rem; font-weight: bold; cursor: pointer;
+    }
+    select {
+      flex: 1; height: 36px; background: transparent; color: #fff;
+      border: none; font-size: 0.95rem; font-weight: bold; text-align-last: center; outline: none;
+    }
+    select option { background-color: #2a2a2a; color: #fff; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .standard-select {
+      width: 100%; height: 38px; padding: 0 8px; background-color: var(--input-bg);
+      color: #fff; border: 1px solid var(--border); border-radius: 8px; font-size: 0.9rem;
+    }
+    .custom-input {
+      width: 100%; height: 36px; margin-top: 4px; padding: 0 8px; background: var(--input-bg);
+      color: #fff; border: 1px solid var(--border); border-radius: 6px; font-size: 0.9rem;
+    }
+    .result-card {
+      background: #252525; border: 1px solid #444; border-radius: 12px;
+      padding: 16px; text-align: center; margin-top: 10px;
+    }
+    .total-nd { font-size: 1.05rem; font-weight: bold; color: #fff; }
+    .exposure-time { font-size: 2.2rem; font-weight: bold; color: var(--accent); margin: 8px 0; }
+    .timer-btn {
+      width: 100%; padding: 12px; background-color: var(--accent);
+      color: #121212; border: none; border-radius: 8px; font-size: 1rem; font-weight: bold; cursor: pointer;
+    }
+    .timer-btn.running { background-color: #ef5350; color: #fff; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h1>ND Filter Calculator</h1>
+
+  <!-- 1. ND装着前の基準露出 -->
+  <div class="section">
+    <div class="section-title">1. ND装着前の露出設定 (基準値)</div>
+    
+    <div class="field-label">シャッタースピード (1/8000s ～ 30s)</div>
+    <div class="stepper-box">
+      <button class="step-btn" onclick="changeSS(-1)">−</button>
+      <select id="ssSelect" onchange="onSSChange()"></select>
+      <button class="step-btn" onclick="changeSS(1)">＋</button>
+    </div>
+
+    <div class="grid-2">
+      <div>
+        <div class="field-label">F値</div>
+        <div class="stepper-box">
+          <button class="step-btn" onclick="changeF(-1)">−</button>
+          <select id="fSelect" onchange="onFChange()"></select>
+          <button class="step-btn" onclick="changeF(1)">＋</button>
+        </div>
+      </div>
+      <div>
+        <div class="field-label">ISO感度</div>
+        <div class="stepper-box">
+          <button class="step-btn" onclick="changeISO(-1)">−</button>
+          <select id="isoSelect" onchange="onISOChange()"></select>
+          <button class="step-btn" onclick="changeISO(1)">＋</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. NDフィルター（重ね付け対応） -->
+  <div class="section">
+    <div class="section-title">2. NDフィルター濃度 (数値指定・重ね付け)</div>
+    <div class="grid-2">
+      <div>
+        <div class="field-label">フィルター 1</div>
+        <select id="nd1" class="standard-select" onchange="handleNDChange('nd1')">
+          <option value="1">なし</option>
+          <option value="2">ND2</option>
+          <option value="4">ND4</option>
+          <option value="8">ND8</option>
+          <option value="16">ND16</option>
+          <option value="32">ND32</option>
+          <option value="64">ND64</option>
+          <option value="500">ND500</option>
+          <option value="1000" selected>ND1000</option>
+          <option value="32000">ND32000</option>
+          <option value="custom">直接入力...</option>
+        </select>
+        <input type="number" id="nd1Custom" class="custom-input" placeholder="数値 (例: 1000)" value="1000" style="display:none;" oninput="calculate()">
+      </div>
+      <div>
+        <div class="field-label">フィルター 2 (重ね付け)</div>
+        <select id="nd2" class="standard-select" onchange="handleNDChange('nd2')">
+          <option value="1">なし</option>
+          <option value="2">ND2</option>
+          <option value="4">ND4</option>
+          <option value="8" selected>ND8</option>
+          <option value="16">ND16</option>
+          <option value="32">ND32</option>
+          <option value="64">ND64</option>
+          <option value="500">ND500</option>
+          <option value="1000">ND1000</option>
+          <option value="custom">直接入力...</option>
+        </select>
+        <input type="number" id="nd2Custom" class="custom-input" placeholder="数値 (例: 8)" value="8" style="display:none;" oninput="calculate()">
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. ND装着後の設定変更 (任意) -->
+  <div class="section">
+    <div class="section-title">3. ND装着後の設定変更 (任意)</div>
+    <div class="grid-2">
+      <div>
+        <div class="field-label">変更後 F値</div>
+        <select id="targetF" class="standard-select" onchange="calculate()"></select>
+      </div>
+      <div>
+        <div class="field-label">変更後 ISO感度</div>
+        <select id="targetISO" class="standard-select" onchange="calculate()"></select>
+      </div>
+    </div>
+  </div>
+
+  <!-- 結果表示 & タイマー -->
+  <div class="result-card">
+    <div style="font-size:0.75rem; color:#aaa;">合成ND濃度</div>
+    <div class="total-nd" id="totalNDDisplay">ND8000</div>
+    <div class="exposure-time" id="timeDisplay">1分 4秒</div>
+    <button class="timer-btn" id="timerBtn" onclick="toggleTimer()">タイマー開始</button>
+  </div>
+</div>
+
+<script>
+// 1/3 EV シャッタースピード配列 (1/8000s ～ 30s)
+const ssList = [
+  { text: "1/8000 秒", val: 1/8000 }, { text: "1/6400 秒", val: 1/6400 }, { text: "1/5000 秒", val: 1/5000 },
+  { text: "1/4000 秒", val: 1/4000 }, { text: "1/3200 秒", val: 1/3200 }, { text: "1/2500 秒", val: 1/2500 },
+  { text: "1/2000 秒", val: 1/2000 }, { text: "1/1600 秒", val: 1/1600 }, { text: "1/1250 秒", val: 1/1250 },
+  { text: "1/1000 秒", val: 1/1000 }, { text: "1/800 秒", val: 1/800 },   { text: "1/640 秒", val: 1/640 },
+  { text: "1/500 秒", val: 1/500 },   { text: "1/400 秒", val: 1/400 },   { text: "1/320 秒", val: 1/320 },
+  { text: "1/250 秒", val: 1/250 },   { text: "1/200 秒", val: 1/200 },   { text: "1/160 秒", val: 1/160 },
+  { text: "1/125 秒", val: 1/125 },   { text: "1/100 秒", val: 1/100 },   { text: "1/80 秒", val: 1/80 },
+  { text: "1/60 秒", val: 1/60 },     { text: "1/50 秒", val: 1/50 },     { text: "1/40 秒", val: 1/40 },
+  { text: "1/30 秒", val: 1/30 },     { text: "1/25 秒", val: 1/25 },     { text: "1/20 秒", val: 1/20 },
+  { text: "1/15 秒", val: 1/15 },     { text: "1/13 秒", val: 1/13 },     { text: "1/10 秒", val: 1/10 },
+  { text: "1/8 秒", val: 1/8 },       { text: "1/6 秒", val: 1/6 },       { text: "1/5 秒", val: 1/5 },
+  { text: "1/4 秒", val: 1/4 },       { text: "0.3 秒", val: 0.333 },     { text: "0.4 秒", val: 0.4 },
+  { text: "0.5 秒", val: 0.5 },       { text: "0.6 秒", val: 0.6 },       { text: "0.8 秒", val: 0.8 },
+  { text: "1 秒", val: 1 },           { text: "1.3 秒", val: 1.333 },     { text: "1.6 秒", val: 1.6 },
+  { text: "2 秒", val: 2 },           { text: "2.5 秒", val: 2.5 },       { text: "3.2 秒", val: 3.2 },
+  { text: "4 秒", val: 4 },           { text: "5 秒", val: 5 },           { text: "6 秒", val: 6 },
+  { text: "8 秒", val: 8 },           { text: "10 秒", val: 10 },         { text: "13 秒", val: 13 },
+  { text: "15 秒", val: 15 },         { text: "20 秒", val: 20 },         { text: "25 秒", val: 25 },
+  { text: "30 秒", val: 30 }
+];
+
+// 1/3 EV F値配列
+const fList = [1.0, 1.1, 1.2, 1.4, 1.6, 1.8, 2.0, 2.2, 2.5, 2.8, 3.2, 3.5, 4.0, 4.5, 5.0, 5.6, 6.3, 7.1, 8.0, 9.0, 10, 11, 13, 14, 16, 18, 20, 22];
+
+// ISO配列
+const isoList = [50, 100, 200, 400, 800, 1600, 3200, 6400, 12800];
+
+let currentSSIdx = 18; // 1/125秒
+let currentFIdx = 9;   // f/2.8
+let currentISOIdx = 1; // ISO 100
+let totalSec = 0, timerId = null;
+
+function initOptions() {
+  const ssSel = document.getElementById('ssSelect');
+  ssList.forEach((item, idx) => {
+    const opt = document.createElement('option');
+    opt.value = idx; opt.innerText = item.text;
+    ssSel.appendChild(opt);
+  });
+  ssSel.value = currentSSIdx;
+
+  const fSel = document.getElementById('fSelect');
+  const targetFSel = document.getElementById('targetF');
+  fList.forEach((val, idx) => {
+    const opt1 = document.createElement('option'); opt1.value = val; opt1.innerText = `f/${val}`;
+    const opt2 = document.createElement('option'); opt2.value = val; opt2.innerText = `f/${val}`;
+    fSel.appendChild(opt1);
+    targetFSel.appendChild(opt2);
+  });
+  fSel.selectedIndex = currentFIdx;
+  targetFSel.selectedIndex = currentFIdx;
+
+  const isoSel = document.getElementById('isoSelect');
+  const targetISOSel = document.getElementById('targetISO');
+  isoList.forEach((val, idx) => {
+    const opt1 = document.createElement('option'); opt1.value = val; opt1.innerText = `ISO ${val}`;
+    const opt2 = document.createElement('option'); opt2.value = val; opt2.innerText = `ISO ${val}`;
+    isoSel.appendChild(opt1);
+    targetISOSel.appendChild(opt2);
+  });
+  isoSel.selectedIndex = currentISOIdx;
+  targetISOSel.selectedIndex = currentISOIdx;
+}
+
+function changeSS(delta) {
+  currentSSIdx = Math.max(0, Math.min(ssList.length - 1, currentSSIdx + delta));
+  document.getElementById('ssSelect').value = currentSSIdx;
+  calculate();
+}
+function onSSChange() {
+  currentSSIdx = parseInt(document.getElementById('ssSelect').value);
+  calculate();
+}
+
+function changeF(delta) {
+  currentFIdx = Math.max(0, Math.min(fList.length - 1, currentFIdx + delta));
+  document.getElementById('fSelect').selectedIndex = currentFIdx;
+  document.getElementById('targetF').selectedIndex = currentFIdx;
+  calculate();
+}
+function onFChange() {
+  currentFIdx = document.getElementById('fSelect').selectedIndex;
+  document.getElementById('targetF').selectedIndex = currentFIdx;
+  calculate();
+}
+
+function changeISO(delta) {
+  currentISOIdx = Math.max(0, Math.min(isoList.length - 1, currentISOIdx + delta));
+  document.getElementById('isoSelect').selectedIndex = currentISOIdx;
+  document.getElementById('targetISO').selectedIndex = currentISOIdx;
+  calculate();
+}
+function onISOChange() {
+  currentISOIdx = document.getElementById('isoSelect').selectedIndex;
+  document.getElementById('targetISO').selectedIndex = currentISOIdx;
+  calculate();
+}
+
+function handleNDChange(id) {
+  const sel = document.getElementById(id);
+  const customInput = document.getElementById(id + 'Custom');
+  customInput.style.display = (sel.value === 'custom') ? 'block' : 'none';
+  calculate();
+}
+
+function getNDValue(id) {
+  const sel = document.getElementById(id);
+  if (sel.value === 'custom') {
+    const val = parseFloat(document.getElementById(id + 'Custom').value);
+    return isNaN(val) || val < 1 ? 1 : val;
+  }
+  return parseFloat(sel.value);
+}
+
+function calculate() {
+  const baseSS = ssList[currentSSIdx].val;
+  const baseF = parseFloat(document.getElementById('fSelect').value);
+  const baseISO = parseFloat(document.getElementById('isoSelect').value);
+  
+  const targetF = parseFloat(document.getElementById('targetF').value);
+  const targetISO = parseFloat(document.getElementById('targetISO').value);
+  
+  const nd1 = getNDValue('nd1');
+  const nd2 = getNDValue('nd2');
+  const totalND = nd1 * nd2;
+
+  document.getElementById('totalNDDisplay').innerText = (totalND === 1) ? 'なし' : `ND${totalND}`;
+
+  // 露光時間計算式
+  totalSec = baseSS * totalND * Math.pow(targetF / baseF, 2) * (baseISO / targetISO);
+
+  const display = document.getElementById('timeDisplay');
+  const btn = document.getElementById('timerBtn');
+
+  if (totalSec < 1) {
+    display.innerText = `1/${Math.round(1 / totalSec)} 秒`;
+    btn.disabled = true;
+    btn.innerText = "1秒未満（タイマー不要）";
+  } else {
+    btn.disabled = false;
+    btn.innerText = "タイマー開始";
+    display.innerText = fmtTime(Math.round(totalSec));
+  }
+}
+
+function fmtTime(s) {
+  if (s < 60) return `${s} 秒`;
+  const hrs = Math.floor(s / 3600);
+  const mins = Math.floor((s % 3600) / 60);
+  const secs = s % 60;
+  let parts = [];
+  if (hrs > 0) parts.push(`${hrs}時間`);
+  if (mins > 0 || hrs > 0) parts.push(`${mins}分`);
+  if (secs > 0 || (hrs === 0 && mins === 0)) parts.push(`${secs}秒`);
+  return parts.join(' ');
+}
+
+function toggleTimer() {
+  const btn = document.getElementById('timerBtn');
+  if (timerId) {
+    clearInterval(timerId); timerId = null;
+    btn.classList.remove('running');
+    btn.innerText = "タイマー開始"; calculate();
+  } else {
+    let rem = Math.round(totalSec);
+    btn.classList.add('running');
+    btn.innerText = `停止 (${fmtTime(rem)})`;
+    timerId = setInterval(() => {
+      rem--;
+      if (rem <= 0) {
+        clearInterval(timerId); timerId = null;
+        btn.classList.remove('running');
+        btn.innerText = "タイマー開始";
+        if (navigator.vibrate) navigator.vibrate([500, 200, 500]);
+        alert("露光完了です");
+      } else {
+        btn.innerText = `停止 (${fmtTime(rem)})`;
+      }
+    }, 1000);
+  }
+}
+
+initOptions();
+calculate();
+</script>
+</body>
+</html>
